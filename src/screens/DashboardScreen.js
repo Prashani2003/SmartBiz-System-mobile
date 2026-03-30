@@ -1,102 +1,201 @@
-import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native";
+import axios from "axios";
 
 export default function DashboardScreen({ navigation }) {
+
+  const [data, setData] = useState({
+    total_products: 0,
+    total_orders: 0,
+    total_revenue: 0,
+    low_stock: 0,
+  });
+
+  const [sales, setSales] = useState([]);
+  const [recent, setRecent] = useState([]);
+  const [topProducts, setTopProducts] = useState([]);
+
+  const BASE_URL = "http://192.168.1.11:5000/api"; // ⚠️ change if needed
+
+  useEffect(() => {
+
+    // 🔹 Dashboard summary
+    axios.get(`${BASE_URL}/dashboard`)
+      .then(res => setData(res.data))
+      .catch(err => console.log(err));
+
+    // 🔹 Sales data (same logic as web)
+    axios.get(`${BASE_URL}/dashboard/sales`)
+      .then(res => {
+
+        const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+        const formatted = days.map(day => {
+          const found = res.data.find(item =>
+            new Date(item.date).toLocaleDateString("en-US",{ weekday:"short"}) === day
+          );
+
+          return {
+            day,
+            sales: found ? found.total : 0
+          };
+        });
+
+        setSales(formatted);
+
+      })
+      .catch(err => console.log(err));
+
+    // 🔹 Recent sales
+    axios.get(`${BASE_URL}/dashboard/recent-sales`)
+      .then(res => setRecent(res.data))
+      .catch(err => console.log(err));
+
+    // 🔹 Top products
+    axios.get(`${BASE_URL}/dashboard/top-products`)
+      .then(res => setTopProducts(res.data))
+      .catch(err => console.log(err));
+
+  }, []);
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>SmartBiz Dashboard</Text>
+    <ScrollView style={styles.container}>
 
-      {/* CARDS */}
-      <View style={styles.cardContainer}>
+      {/* Drawer button */}
+      <TouchableOpacity onPress={() => navigation.openDrawer()}>
+        <Text style={{ color: "#60a5fa", marginBottom: 10 }}>☰ Menu</Text>
+      </TouchableOpacity>
+
+      <Text style={styles.header}>Dashboard</Text>
+      <Text style={styles.sub}>Overview of your business</Text>
+
+      {/* ===== CARDS ===== */}
+      <View style={styles.row}>
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Products</Text>
-          <Text style={styles.cardValue}>25</Text>
+          <Text style={{ color: "#4ade80" }}>Revenue</Text>
+          <Text style={styles.value}>Rs. {data.total_revenue}</Text>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Orders</Text>
-          <Text style={styles.cardValue}>12</Text>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Revenue</Text>
-          <Text style={styles.cardValue}>Rs. 50,000</Text>
+          <Text style={{ color: "#38bdf8" }}>Orders</Text>
+          <Text style={styles.value}>{data.total_orders}</Text>
         </View>
       </View>
 
-      {/* BUTTONS */}
-      <TouchableOpacity
-        style={styles.button}
-        onPress={() => navigation.navigate("Products")}
-      >
-        <Text style={styles.buttonText}>View Products</Text>
-      </TouchableOpacity>
+      <View style={styles.row}>
+        <View style={styles.card}>
+          <Text style={{ color: "#f472b6" }}>Products</Text>
+          <Text style={styles.value}>{data.total_products}</Text>
+        </View>
 
-      <TouchableOpacity style={styles.logout}>
-        <Text style={styles.logoutText}>Logout</Text>
-      </TouchableOpacity>
-    </View>
+        <View style={styles.card}>
+          <Text style={{ color: "#f97316" }}>Low Stock</Text>
+          <Text style={styles.value}>{data.low_stock}</Text>
+        </View>
+      </View>
+
+      {/* ===== SALES ===== */}
+      <View style={styles.box}>
+        <Text style={styles.title}>Sales — Last 7 Days</Text>
+
+        {sales.map((item, i) => (
+          <Text key={i} style={styles.text}>
+            {item.day} : Rs. {item.sales}
+          </Text>
+        ))}
+      </View>
+
+      {/* ===== TOP PRODUCTS ===== */}
+      <View style={styles.box}>
+        <Text style={styles.title}>Top Products</Text>
+
+        {topProducts.length > 0 ? (
+          topProducts.map((p, i) => (
+            <Text key={i} style={styles.text}>
+              {p.name} ({p.total_sold})
+            </Text>
+          ))
+        ) : (
+          <Text style={{ color: "#94a3b8" }}>No data</Text>
+        )}
+      </View>
+
+      {/* ===== RECENT SALES ===== */}
+      <View style={styles.box}>
+        <Text style={styles.title}>Recent Sales</Text>
+
+        {recent.length > 0 ? (
+          recent.map((item, i) => (
+            <Text key={i} style={styles.text}>
+              {item.customer_name} — Rs. {item.total_price}
+            </Text>
+          ))
+        ) : (
+          <Text style={{ color: "#94a3b8" }}>No recent sales</Text>
+        )}
+      </View>
+
+    </ScrollView>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0f172a",
-    padding: 20,
-  },
-  title: {
-    color: "#60a5fa",
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-    textAlign: "center",
+    backgroundColor: "#020617",
+    padding: 15,
   },
 
-  cardContainer: {
+  header: {
+    fontSize: 24,
+    color: "#fff",
+    fontWeight: "bold",
+  },
+
+  sub: {
+    color: "#94a3b8",
+    marginBottom: 15,
+  },
+
+  row: {
     flexDirection: "row",
     justifyContent: "space-between",
+    marginBottom: 10,
   },
 
   card: {
     backgroundColor: "#1e293b",
+    width: "48%",
     padding: 15,
-    borderRadius: 10,
-    width: "30%",
-    alignItems: "center",
+    borderRadius: 12,
   },
 
-  cardTitle: {
-    color: "#94a3b8",
-    fontSize: 14,
-  },
-
-  cardValue: {
+  value: {
     color: "#fff",
     fontSize: 18,
     fontWeight: "bold",
-    marginTop: 5,
   },
 
-  button: {
-    backgroundColor: "#3b82f6",
+  box: {
+    backgroundColor: "#1e293b",
     padding: 15,
-    borderRadius: 10,
-    marginTop: 30,
+    borderRadius: 12,
+    marginTop: 15,
   },
 
-  buttonText: {
+  title: {
     color: "#fff",
-    textAlign: "center",
     fontWeight: "bold",
+    marginBottom: 10,
   },
 
-  logout: {
-    marginTop: 20,
-  },
-
-  logoutText: {
-    color: "#f87171",
-    textAlign: "center",
+  text: {
+    color: "#e2e8f0",
+    marginBottom: 5,
   },
 });
